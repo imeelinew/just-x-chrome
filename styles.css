@@ -1,4 +1,4 @@
-/* Just X — Minimalist stylesheet for the X app frame */
+/* Just X — Minimalist stylesheet for both X layouts */
 
 /* ==========================================================================
    1. Timeline Width, Borders & True Viewport Horizontal Centering
@@ -13,7 +13,15 @@ html[data-jx-enabled="1"]:not([data-jx-page="dm"]) [data-theme] {
   --x-timeline-max-width: var(--jx-width, 680px) !important;
 }
 
-html[data-jx-enabled="1"]:not([data-jx-page="dm"]) [data-jx-timeline] {
+/* Match both JS-tagged and raw structural shell nodes so SPA route swaps
+   apply layout rules on Frame 0 before any script scan runs.
+   (Never nest :has() inside :has() — invalid in CSS Selectors Level 4.) */
+html[data-jx-enabled="1"]:not([data-jx-page="dm"])
+  :is(
+    [data-jx-timeline="1"],
+    main [data-testid="primaryColumn"],
+    :not(:has(> header[role="banner"], > header nav)) > main:not(:has([data-testid="primaryColumn"], [data-testid="sidebarColumn"]))
+  ) {
   box-sizing: border-box !important;
   width: 100% !important;
   max-width: var(--jx-width, 680px) !important;
@@ -25,7 +33,12 @@ html[data-jx-enabled="1"]:not([data-jx-page="dm"]) [data-jx-timeline] {
 /* Feeds across Home, Notifications, Explore, Profile, etc. may cap the list,
    individual rows or posts at 600px. Stretch only the path to top-level posts
    and capped feed containers, leaving embeds, quotes, dialogs and tabs alone. */
-html[data-jx-enabled="1"]:not([data-jx-page="dm"]) [data-jx-timeline]
+html[data-jx-enabled="1"]:not([data-jx-page="dm"])
+  :is(
+    [data-jx-timeline="1"],
+    main [data-testid="primaryColumn"],
+    :not(:has(> header[role="banner"], > header nav)) > main:not(:has([data-testid="primaryColumn"], [data-testid="sidebarColumn"]))
+  )
   :is(
     :is(section, div, ul, ol, li):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *):has(article),
     article:not(article *, [role="dialog"] *),
@@ -40,18 +53,59 @@ html[data-jx-enabled="1"]:not([data-jx-page="dm"]) [data-jx-timeline]
 
 /* Notifications page: also stretch non-article rows (likes, follows, reposts,
    new-post alerts, anniversaries) and their feed containers to match timeline width. */
-html[data-jx-enabled="1"][data-jx-page="notifications"] [data-jx-timeline]
+html[data-jx-enabled="1"][data-jx-page="notifications"]
   :is(
-    :is(section, div, ul, ol):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *):has(> ul:not([role="tablist"]), > ol:not([role="tablist"]), > li:not([role="tab"]), > [role="listitem"]),
-    :is(li, [role="listitem"]):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *),
-    :is(li, [role="listitem"]):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *) > :is(div, a, article):only-child,
-    :is(li, [role="listitem"]):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *) > :is(div, a):only-child > :is(div, a, article):only-child,
+    [data-jx-timeline="1"],
+    main [data-testid="primaryColumn"],
+    :not(:has(> header[role="banner"], > header nav)) > main:not(:has([data-testid="primaryColumn"], [data-testid="sidebarColumn"]))
+  )
+  :is(
+    :is(section, div, ul, ol):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *):has(> ul:not([role="tablist"]), > ol:not([role="tablist"]), > li:not([role="tab"]), > [role="listitem"], [data-testid="cellInnerDiv"], [data-testid="notification"]),
+    :is(li, [role="listitem"], [data-testid="cellInnerDiv"], [data-testid="notification"]):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *),
+    :is(li, [role="listitem"], [data-testid="cellInnerDiv"]):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *) > :is(div, a, article):only-child,
+    :is(li, [role="listitem"], [data-testid="cellInnerDiv"]):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *) > :is(div, a):only-child > :is(div, a, article):only-child,
     :is(section, div, ul, ol):not(article *, [role="dialog"], [role="dialog"] *, [role="menu"], [role="menu"] *, [role="tablist"], [role="tablist"] *, header, header *, nav, nav *):has(> :is(div, li) article, > article) > :is(div, li, a, article):not([role="tablist"], header, nav)
   ) {
   box-sizing: border-box !important;
   width: 100% !important;
   max-width: 100% !important;
   min-width: 0 !important;
+}
+
+/* Classic X has a fixed-width row inside main and a growing sibling header. */
+html[data-jx-enabled="1"]:not([data-jx-page="dm"])
+  :is([data-jx-classic], main:has([data-testid="primaryColumn"], [data-testid="sidebarColumn"]), :has(> header[role="banner"], > header nav) > main)
+  :is([data-jx-timeline="1"], [data-testid="primaryColumn"]) {
+  width: min(100%, var(--jx-width, 680px)) !important;
+  min-width: 0 !important;
+  flex-shrink: 1 !important;
+  box-sizing: border-box !important;
+}
+
+html[data-jx-enabled="1"]:not([data-jx-page="dm"])
+  :is([data-jx-columns], main :has(> [data-testid="primaryColumn"])) {
+  width: calc(var(--jx-width, 680px) + 390px) !important;
+  max-width: 100% !important;
+}
+
+html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"])
+  :is(
+    [data-jx-classic],
+    [data-jx-columns],
+    main:has([data-testid="primaryColumn"], [data-testid="sidebarColumn"]),
+    :has(> header[role="banner"], > header nav) > main,
+    main :has(> [data-testid="primaryColumn"])
+  ) {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+}
+
+html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"])
+  :is([data-jx-columns], main :has(> [data-testid="primaryColumn"])) {
+  align-items: stretch !important;
 }
 
 /* X's desktop grid otherwise keeps a 600px track even when main is wider.
@@ -72,6 +126,7 @@ html[data-jx-enabled="1"][data-jx-hide-right="0"]:not([data-jx-page="dm"])
 }
 
 /* Hide right sidebar */
+html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) [data-testid="sidebarColumn"],
 html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) main ~ aside,
 html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) main ~ div:not([role="dialog"]):has(> aside:only-child),
 html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) main > aside.fixed {
@@ -79,14 +134,22 @@ html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) main 
 }
 
 /* Center <main> cleanly across the full viewport width when right sidebar is hidden */
-html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) [data-jx-shell] {
+html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"])
+  :is(
+    [data-jx-shell="1"],
+    :not(body):not(html):has(> :not(body) > main):not(:has(> :not(body) > header[role="banner"], > :not(body) > header nav, > :not(body) > main [data-testid="primaryColumn"], > :not(body) > main [data-testid="sidebarColumn"]))
+  ) {
   display: flex !important;
   justify-content: center !important;
   width: 100% !important;
   max-width: 100% !important;
 }
 
-html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) [data-jx-wrap] {
+html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"])
+  :is(
+    [data-jx-wrap="1"],
+    :not(body):not(html):has(> main):not(:has(> header[role="banner"], > header nav, > main [data-testid="primaryColumn"], > main [data-testid="sidebarColumn"]))
+  ) {
   width: 100% !important;
   max-width: 100% !important;
   grid-template-columns: minmax(0, 1fr) !important;
@@ -95,7 +158,12 @@ html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]) [data
 }
 
 /* Optional: remove timeline vertical borders */
-html[data-jx-enabled="1"][data-jx-hide-borders="1"] [data-jx-timeline] {
+html[data-jx-enabled="1"][data-jx-hide-borders="1"]
+  :is(
+    [data-jx-timeline="1"],
+    main [data-testid="primaryColumn"],
+    :not(:has(> header[role="banner"], > header nav)) > main:not(:has([data-testid="primaryColumn"], [data-testid="sidebarColumn"]))
+  ) {
   border-inline: 0 !important;
   border-left-color: transparent !important;
   border-right-color: transparent !important;
@@ -106,14 +174,24 @@ html[data-jx-enabled="1"][data-jx-hide-borders="1"] [data-jx-timeline] {
    ========================================================================== */
 
 /* Hidden */
-html[data-jx-enabled="1"][data-jx-left="hidden"]:not([data-jx-page="dm"]) [data-app-frame-nav] {
+html[data-jx-enabled="1"][data-jx-left="hidden"]:not([data-jx-page="dm"])
+  :is(
+    [data-jx-navcol="1"],
+    :has(> main) > header:is([role="banner"], :has(nav)),
+    :not(script, style, link, meta):has(+ :not(body) > main):not(:has(+ :not(body) > header[role="banner"], + :not(body) > header nav, + :not(body) > main [data-testid="primaryColumn"], + :not(body) > main [data-testid="sidebarColumn"]))
+  ) {
   display: none !important;
 }
 
 /* Detach left sidebar from document flow on desktop so <main> sits dead-center in the window,
    and position the left nav optically centered between window left edge and <main> left edge. */
 @media (min-width: 1000px) {
-  html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]):not([data-jx-left="hidden"]) [data-app-frame-nav] {
+  html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]):not([data-jx-left="hidden"])
+    :is(
+      [data-jx-navcol="1"],
+      :has(> main) > header:is([role="banner"], :has(nav)),
+      :not(script, style, link, meta):has(+ :not(body) > main):not(:has(+ :not(body) > header[role="banner"], + :not(body) > header nav, + :not(body) > main [data-testid="primaryColumn"], + :not(body) > main [data-testid="sidebarColumn"]))
+    ) {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;
@@ -125,12 +203,41 @@ html[data-jx-enabled="1"][data-jx-left="hidden"]:not([data-jx-page="dm"]) [data-
     min-width: 0 !important;
     pointer-events: none !important;
     transition: none !important;
-    transform: translateX(var(--jx-left-x, 0px)) !important;
+    transform: translate3d(var(--jx-left-x, 16px), var(--jx-left-y, 0px), 0) !important;
   }
 
-  html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]):not([data-jx-left="hidden"]) [data-app-frame-nav]
+  html[data-jx-enabled="1"][data-jx-hide-right="1"]:not([data-jx-page="dm"]):not([data-jx-left="hidden"])
+    :is(
+      [data-jx-navcol="1"],
+      :has(> main) > header:is([role="banner"], :has(nav)),
+      :not(script, style, link, meta):has(+ :not(body) > main):not(:has(+ :not(body) > header[role="banner"], + :not(body) > header nav, + :not(body) > main [data-testid="primaryColumn"], + :not(body) > main [data-testid="sidebarColumn"]))
+    )
     :is(a, button, [role="button"]) {
     pointer-events: auto !important;
+  }
+
+  /* Compact icon-only rail */
+  html[data-jx-enabled="1"][data-jx-left="compact"]:not([data-jx-page="dm"])
+    :is(
+      [data-jx-navcol="1"],
+      :has(> main) > header:is([role="banner"], :has(nav)),
+      :not(script, style, link, meta):has(+ :not(body) > main):not(:has(+ :not(body) > header[role="banner"], + :not(body) > header nav, + :not(body) > main [data-testid="primaryColumn"], + :not(body) > main [data-testid="sidebarColumn"]))
+    ):not([data-app-frame-nav]) {
+    width: 64px !important;
+    min-width: 64px !important;
+    max-width: 64px !important;
+    flex: 0 0 64px !important;
+  }
+
+  html[data-jx-enabled="1"][data-jx-left="compact"]:not([data-jx-page="dm"])
+    :is(
+      [data-jx-navcol="1"],
+      :has(> main) > header:is([role="banner"], :has(nav)),
+      :not(script, style, link, meta):has(+ :not(body) > main):not(:has(+ :not(body) > header[role="banner"], + :not(body) > header nav, + :not(body) > main [data-testid="primaryColumn"], + :not(body) > main [data-testid="sidebarColumn"]))
+    ):not([data-app-frame-nav]) > * {
+    width: 64px !important;
+    align-items: center !important;
+    padding-inline: 4px !important;
   }
 }
 
@@ -174,6 +281,18 @@ html[data-jx-enabled="1"][data-jx-nav-account-switcher="0"] [data-app-frame-nav]
   display: none !important;
 }
 
+html[data-jx-enabled="1"][data-jx-left="compact"] [data-jx-navcol="1"] [data-jx-nav-label="1"] {
+  display: none !important;
+}
+
+html[data-jx-enabled="1"][data-jx-left="compact"] [data-jx-nav="postButton"] {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  padding: 0 !important;
+  justify-content: center !important;
+}
+
 /* ==========================================================================
    3. Individual Left Navigation Item Toggles
    ========================================================================== */
@@ -186,11 +305,11 @@ html[data-jx-enabled="1"][data-jx-nav-following="0"] [data-jx-nav="following"],
 html[data-jx-enabled="1"][data-jx-nav-messages="0"] [data-jx-nav="messages"],
 html[data-jx-enabled="1"][data-jx-nav-calls="0"] [data-jx-nav="calls"],
 html[data-jx-enabled="1"][data-jx-nav-grok="0"] [data-jx-nav="grok"],
-html[data-jx-enabled="1"][data-jx-nav-grok="0"] [data-app-frame-nav] a:has(svg[data-icon^="icon-logo-grok"]),
-html[data-jx-enabled="1"][data-jx-nav-grok="0"] [data-app-frame-nav] button:has(svg[data-icon^="icon-logo-grok"]),
+html[data-jx-enabled="1"][data-jx-nav-grok="0"] [data-jx-navcol="1"] a:has(svg[data-icon^="icon-logo-grok"]),
+html[data-jx-enabled="1"][data-jx-nav-grok="0"] [data-jx-navcol="1"] button:has(svg[data-icon^="icon-logo-grok"]),
 html[data-jx-enabled="1"][data-jx-nav-money="0"] [data-jx-nav="money"],
-html[data-jx-enabled="1"][data-jx-nav-money="0"] [data-app-frame-nav] button:has(svg:is([data-icon^="icon-xmoney"], [data-icon^="icon-payments"], [data-icon^="icon-money"])),
-html[data-jx-enabled="1"][data-jx-nav-money="0"] [data-app-frame-nav] a:has(svg:is([data-icon^="icon-xmoney"], [data-icon^="icon-payments"], [data-icon^="icon-money"])),
+html[data-jx-enabled="1"][data-jx-nav-money="0"] [data-jx-navcol="1"] button:has(svg:is([data-icon^="icon-xmoney"], [data-icon^="icon-payments"], [data-icon^="icon-money"])),
+html[data-jx-enabled="1"][data-jx-nav-money="0"] [data-jx-navcol="1"] a:has(svg:is([data-icon^="icon-xmoney"], [data-icon^="icon-payments"], [data-icon^="icon-money"])),
 html[data-jx-enabled="1"][data-jx-nav-bookmarks="0"] [data-jx-nav="bookmarks"],
 html[data-jx-enabled="1"][data-jx-nav-lists="0"] [data-jx-nav="lists"],
 html[data-jx-enabled="1"][data-jx-nav-communities="0"] [data-jx-nav="communities"],
@@ -232,13 +351,14 @@ html[data-jx-enabled="1"][data-jx-hide-ads="1"] article[data-jx-ad="1"] {
   display: none !important;
 }
 
-/* The home composer shares its markup with the post dialog. */
-html[data-jx-enabled="1"][data-jx-hide-composer="1"][data-jx-page="home"] main [data-composer]:not([role="dialog"] *, article *) {
+/* Inline top composer on /home (never affects dialog modals) */
+html[data-jx-enabled="1"][data-jx-hide-composer="1"] [data-jx-composer="1"] {
   display: none !important;
 }
 
 /* "For you" / "为你推荐" tab */
-html[data-jx-enabled="1"][data-jx-page="home"][data-jx-hide-foryou="1"] main [role="tablist"] [data-pinned-timeline="for-you"] {
+html[data-jx-enabled="1"][data-jx-page="home"][data-jx-hide-foryou="1"] main [role="tablist"] [data-pinned-timeline="for-you"],
+html[data-jx-enabled="1"][data-jx-page="home"][data-jx-hide-foryou="1"] [data-jx-foryou-tab="1"] {
   display: none !important;
 }
 
@@ -257,9 +377,10 @@ html[data-jx-enabled="1"][data-jx-hide-tweet-grok="1"] article button[aria-label
    5. Floating Bottom-Right Widgets
    ========================================================================== */
 
-html[data-jx-enabled="1"][data-jx-hide-float-grok="1"]
-  [data-slot="xds-dock-window"][data-closed]:has([data-slot="xds-dock-launcher"] svg[data-icon^="icon-logo-grok"]),
-html[data-jx-enabled="1"][data-jx-hide-float-chat="1"]
-  [data-slot="xds-dock-window"][data-closed]:has([data-slot="xds-dock-launcher"] svg[data-icon^="icon-chat"]) {
+html[data-jx-enabled="1"][data-jx-hide-float-grok="1"] [data-jx-float="grok"]:not([data-slot="xds-dock-window"]:not([data-closed])) {
+  display: none !important;
+}
+
+html[data-jx-enabled="1"][data-jx-hide-float-chat="1"] [data-jx-float="chat"]:not([data-slot="xds-dock-window"]:not([data-closed])) {
   display: none !important;
 }
