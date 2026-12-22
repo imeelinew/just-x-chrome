@@ -1,4 +1,4 @@
-/* Just X — Lean content script for both X layouts (Chromium MV3) */
+/* Just X — Lean content script for the X app frame (Chromium MV3) */
 (() => {
   if (globalThis.__JUST_X_CONTENT_LOADED__) return;
   globalThis.__JUST_X_CONTENT_LOADED__ = true;
@@ -44,7 +44,7 @@
      1. Root attributes & CSS variables
      ------------------------------------------------------------------------ */
   const camelToKebab = (s) => s.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
-  const isDmPath = () => location.pathname.startsWith('/messages') || location.pathname.startsWith('/i/chat');
+  const isDmPath = () => location.pathname.startsWith('/i/chat');
   const isHomePath = () => location.pathname === '/' || /^\/home\/?$/.test(location.pathname);
   const isNotificationsPath = () => /^\/notifications(\/|$)/.test(location.pathname);
 
@@ -151,32 +151,26 @@
     }
 
     const wrap = main.parentElement;
-    const primary = main.querySelector('[data-testid="primaryColumn"]');
-    const banner = wrap?.querySelector(':scope > header[role="banner"], :scope > header:has(nav)');
-    // Classic X puts both columns inside main. Never resize the outer main
-    // as a timeline, even while the columns are still mounting.
-    const classic = primary || banner || main.querySelector('[data-testid="sidebarColumn"]');
-    const next = !classic;
-    const navCol = banner || (next ? wrap?.previousElementSibling : null) || null;
-    let changed = false;
-    if (navCol) changed = markNode('jxNavcol', navCol) || changed;
-    changed = markNode('jxWrap', next && wrap && wrap !== document.body ? wrap : null) || changed;
-    changed = markNode('jxShell', next && wrap && wrap !== document.body && wrap.parentElement !== document.body ? wrap.parentElement : null) || changed;
-    changed = markNode('jxClassic', classic ? main : null) || changed;
-    changed = markNode('jxColumns', primary && primary.parentElement !== main ? primary.parentElement : null) || changed;
-    changed = markNode('jxTimeline', primary || (next ? main : null)) || changed;
-    return { main: primary || (next ? main : null), navCol: navCol || shellNodes.get('jxNavcol') || null, changed };
+    const shell = wrap?.parentElement;
+    const navCol = shell?.querySelector(':scope > [data-app-frame-nav]');
+    if (!navCol) return null;
+
+    let changed = markNode('jxNavcol', navCol);
+    changed = markNode('jxWrap', wrap) || changed;
+    changed = markNode('jxShell', shell) || changed;
+    changed = markNode('jxTimeline', main) || changed;
+    return { main, navCol, changed };
   }
 
   /* ------------------------------------------------------------------------
-     3. Left navigation item & compact label tagging
+     3. Left navigation item tagging
      ------------------------------------------------------------------------ */
   const NAV_RULES = [
-    { key: 'postButton', hrefs: [/\/compose\/post/i, /\/compose\/tweet/i], icons: [], labels: [/^(帖子|发帖|post)$/i] },
+    { key: 'postButton', hrefs: [/\/compose\/post/i], icons: [], labels: [/^(帖子|发帖|post)$/i] },
     { key: 'home', hrefs: [/^\/home\/?$/], icons: [/^icon-home/i], labels: [/^(主页|home)$/i] },
     { key: 'explore', hrefs: [/^\/explore\/?$/], icons: [/^icon-search/i, /^icon-explore/i], labels: [/^(探索|explore)$/i] },
     { key: 'notifications', hrefs: [/^\/notifications\/?$/], icons: [/^icon-bell/i, /^icon-notif/i], labels: [/^(通知|notifications?)$/i] },
-    { key: 'messages', hrefs: [/^\/messages\/?/, /^\/i\/chat\/?/], icons: [/^icon-(chat|envelope|mail|message)/i], labels: [/^(聊天|私信|chat|messages?)$/i] },
+    { key: 'messages', hrefs: [/^\/i\/chat\/?/], icons: [/^icon-(chat|envelope|mail|message)/i], labels: [/^(聊天|私信|chat|messages?)$/i] },
     { key: 'calls', hrefs: [/\/calls/i], icons: [/^icon-(phone|call)/i], labels: [/^(呼叫|通话|calls?)$/i] },
     { key: 'grok', hrefs: [/\/grok/i], icons: [/^icon-logo-grok/i], labels: [/^grok$/i] },
     { key: 'money', hrefs: [/\/money/i], icons: [/^icon-(xmoney|payments|money)/i], labels: [/^(money|x money)$/i] },
@@ -193,8 +187,6 @@
   ];
 
   function classifyNavControl(el) {
-    if (el.dataset.testid === 'SideNav_AccountSwitcher_Button') return 'accountSwitcher';
-    if (el.dataset.testid === 'AppTabBar_More_Menu') return 'more';
     const href = el.getAttribute('href') || '';
     const icon = el.querySelector('svg[data-icon]')?.getAttribute('data-icon') || '';
     const aria = (el.getAttribute('aria-label') || '').trim();
@@ -221,129 +213,17 @@
     return null;
   }
 
-  function markCompactLabels(control) {
-    // Tag text-bearing leaf elements (not pure unread badge digits) so compact mode hides them cleanly
-    let tagged = false;
-    const candidates = control.querySelectorAll('span, div');
-    for (const node of candidates) {
-      if (node.dataset.jxNavLabel === '1') continue;
-      if (node.querySelector('svg, img')) continue;
-      const txt = (node.textContent || '').trim();
-      if (!txt || /^\d+\+?$/.test(txt)) continue;
-      // Only tag the outermost text container that doesn't hold an icon
-      if (node.parentElement && !node.parentElement.querySelector('svg, img') && node.parentElement !== control) continue;
-      node.dataset.jxNavLabel = '1';
-      tagged = true;
-    }
-    return tagged;
-  }
-
-  function updateLeftNavOffset(navCol, main) {
+  function updateLeftNavOffset(navCol) {
+    if (!navCol || !currentSettings.enabled || currentSettings.leftMode === 'hidden') return;
     const root = document.documentElement;
-    if (!root || !currentSettings) return;
-
-    if (!currentSettings.enabled || currentSettings.leftMode === 'hidden') {
-      root.style.setProperty('--jx-left-x', '16px');
-      root.style.setProperty('--jx-left-y', '0px');
-      return;
-    }
-
-    if (!navCol || !navCol.isConnected) return;
-
-    // X uses a full-height sticky flex column. Center its children in CSS
-    // so the account button and scrollable menu stay inside the viewport.
-    if (navCol.hasAttribute('data-app-frame-nav')) {
-      const available = currentSettings.hideRightSidebar
-        ? (root.clientWidth - currentSettings.timelineWidth) / 2
-        : root.clientWidth - currentSettings.timelineWidth - 360;
-      const expanded = currentSettings.leftMode === 'full' && available >= 256;
-      const mode = expanded ? '1' : '0';
-      if (navCol.dataset.jxExpanded !== mode) navCol.dataset.jxExpanded = mode;
-      root.style.setProperty('--jx-left-x', Math.max(0, Math.round((available - (expanded ? 256 : 72)) / 2)) + 'px');
-      root.style.setProperty('--jx-left-y', '0px');
-      return;
-    }
-
-    const navRect = navCol.getBoundingClientRect();
-    if (navRect.width === 0 && navRect.height === 0) return;
-
-    let minRelTop = Infinity;
-    let maxRelBottom = -Infinity;
-    let minRelLeft = Infinity;
-    let maxRelRight = -Infinity;
-
-    for (const item of navCol.querySelectorAll('[data-jx-nav]')) {
-      const r = item.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-
-      const relTop = r.top - navRect.top;
-      const relBottom = r.bottom - navRect.top;
-      if (relTop < minRelTop) minRelTop = relTop;
-      if (relBottom > maxRelBottom) maxRelBottom = relBottom;
-
-      // Measure actual visible icons & text spans so full-width hover boxes don't skew horizontal centering
-      const visualParts = item.querySelectorAll('svg, img, [data-jx-nav-label="1"]');
-      let measuredPart = false;
-      for (const part of visualParts) {
-        const pr = part.getBoundingClientRect();
-        if (pr.width === 0 || pr.height === 0) continue;
-        measuredPart = true;
-        const rl = pr.left - navRect.left;
-        const rr = pr.right - navRect.left;
-        if (rl < minRelLeft) minRelLeft = rl;
-        if (rr > maxRelRight) maxRelRight = rr;
-      }
-      if (!measuredPart) {
-        const rl = r.left - navRect.left;
-        const rr = r.right - navRect.left;
-        if (rl < minRelLeft) minRelLeft = rl;
-        if (rr > maxRelRight) maxRelRight = rr;
-      }
-    }
-
-    // Horizontal: optically center between viewport left edge (0) and timeline left edge.
-    // Guard against transient <main> dimensions during SPA tab switches.
-    if (!currentSettings.hideRightSidebar) {
-      if (root.style.getPropertyValue('--jx-left-x') !== '16px') {
-        root.style.setProperty('--jx-left-x', '16px');
-      }
-    } else if (Number.isFinite(minRelLeft) && Number.isFinite(maxRelRight)) {
-      const vw = root.clientWidth || window.innerWidth;
-      const expectedMainWidth = Math.min(vw, currentSettings.timelineWidth);
-      const expectedMainLeft = Math.max(0, (vw - expectedMainWidth) / 2);
-
-      let mainLeft = expectedMainLeft;
-      if (main && main.isConnected) {
-        const mr = main.getBoundingClientRect();
-        if (mr.width >= 300 && Math.abs(mr.width - expectedMainWidth) <= 24 && mr.left >= 0) {
-          mainLeft = mr.left;
-        }
-      }
-
-      const visualWidth = maxRelRight - minRelLeft;
-      const centeredX = Math.round((mainLeft - visualWidth) / 2 - minRelLeft);
-      const minX = Math.round(12 - minRelLeft);
-      const maxX = Math.round(mainLeft - visualWidth - 12 - minRelLeft);
-      const offsetX = maxX >= minX ? Math.min(maxX, Math.max(minX, centeredX)) : minX;
-      const nextX = `${offsetX}px`;
-      if (root.style.getPropertyValue('--jx-left-x') !== nextX) {
-        root.style.setProperty('--jx-left-x', nextX);
-      }
-    }
-
-    // Vertical: center visible nav stack when enabled
-    if (!currentSettings.centerLeftNav) {
-      if (root.style.getPropertyValue('--jx-left-y') !== '0px') {
-        root.style.setProperty('--jx-left-y', '0px');
-      }
-    } else if (Number.isFinite(minRelTop) && Number.isFinite(maxRelBottom)) {
-      const contentHeight = maxRelBottom - minRelTop;
-      const offsetY = Math.max(0, Math.round((window.innerHeight - contentHeight) / 2 - minRelTop));
-      const nextY = `${offsetY}px`;
-      if (root.style.getPropertyValue('--jx-left-y') !== nextY) {
-        root.style.setProperty('--jx-left-y', nextY);
-      }
-    }
+    const available = currentSettings.hideRightSidebar
+      ? (root.clientWidth - currentSettings.timelineWidth) / 2
+      : root.clientWidth - currentSettings.timelineWidth - 320;
+    const expanded = currentSettings.leftMode === 'full' && available >= 256;
+    const mode = expanded ? '1' : '0';
+    if (navCol.dataset.jxExpanded !== mode) navCol.dataset.jxExpanded = mode;
+    const offset = Math.max(0, Math.round((available - (expanded ? 256 : 72)) / 2));
+    root.style.setProperty('--jx-left-x', offset + 'px');
   }
 
   function tagLeftNavigation(navCol) {
@@ -360,9 +240,6 @@
           changed = true;
         }
       }
-      if (host.dataset.jxNav && host.dataset.jxNav !== 'logo') {
-        if (markCompactLabels(ctrl)) changed = true;
-      }
     }
     return changed;
   }
@@ -370,12 +247,12 @@
   /* ------------------------------------------------------------------------
      4. Ad / Promoted Post Filtering + New Posts Pill
      ------------------------------------------------------------------------ */
-  const TEXT_SEL = '[data-testid="tweetText"], [dir="auto"].whitespace-pre-wrap';
+  const TEXT_SEL = '[dir="auto"].whitespace-pre-wrap';
   const EXACT_AD_WORDS = new Set(['ad', 'promoted', 'boosted', '广告', '推广', '赞助', 'プロモーション', 'anuncio', 'sponsorisé', '광고']);
   const FOOTER_AD_RE = /^(来自\s*.+\s*的广告|由\s*.+\s*推广|ad\s+by\s+.+|promoted\s+by\s+.+|sponsored\s+by\s+.+)$/i;
 
   function isPromotedArticle(article) {
-    if (article.closest('[data-testid="placementTracking"]') || article.querySelector('[data-ad-disclosure]')) return true;
+    if (article.querySelector('[data-ad-disclosure]')) return true;
 
     for (const el of article.querySelectorAll('span, a, div')) {
       if (el.childElementCount > 0) continue;
@@ -430,119 +307,12 @@
   }
 
   /* ------------------------------------------------------------------------
-     5. Inline Top Composer, "For You" Tab, Floating Bottom-Right Buttons
+     5. Switch the home feed before hiding the selected recommendation tab
      ------------------------------------------------------------------------ */
-  function findInlineComposer(main) {
-    if (!main || !isHomePath()) return null;
-
-    // X can mount the toolbar after the editor or keep only the collapsed row.
-    // Lists inside the toolbar are controls, not timeline boundaries.
-    const excluded = '[role="dialog"], article, [data-testid="sidebarColumn"]';
-    const inline = main.querySelector(`[data-testid="tweetButtonInline"]:not(:is(${excluded}) *)`);
-    const anchor = inline || main.querySelector(
-      `:is([data-testid="toolBar"], [data-testid="tweetTextarea_0"], [contenteditable="true"], textarea):not(:is(${excluded}, [data-testid="cellInnerDiv"]) *)`
-    );
-    if (!anchor) return null;
-
-    const boundary = 'article, [role="tablist"], [role="feed"], [role="dialog"], [data-testid="cellInnerDiv"]';
-    let row = anchor;
-    while (row.parentElement && row.parentElement !== main) {
-      if (row.matches('[data-testid="cellInnerDiv"], section')) break;
-      const parent = row.parentElement;
-      if (parent.matches('[role="feed"], [role="tablist"]') || parent.querySelector(boundary)) break;
-      if ([...parent.children].some(child => child !== row && child.matches('section, [role="region"]'))) break;
-      row = parent;
-    }
-    return row;
-  }
-
-  function tagForYouTab(main) {
-    if (!main || !isHomePath()) return;
-    const tablist = main.querySelector('[role="tablist"]');
-    if (!tablist) return;
-
-    let forYouTab = tablist.querySelector('[data-pinned-timeline="for-you"]');
-    let followingTab = tablist.querySelector('[data-pinned-timeline="following"]');
-
-    for (const tab of tablist.querySelectorAll('[role="tab"]')) {
-      const txt = (tab.textContent || '').trim();
-      if (!forYouTab && /^(为你推荐|for you)$/i.test(txt)) forYouTab = tab;
-      if (!followingTab && /^(正在关注|following)$/i.test(txt)) followingTab = tab;
-    }
-
-    if (forYouTab) {
-      const target = forYouTab.closest('[role="tab"]') || forYouTab;
-      target.dataset.jxForyouTab = '1';
-      if (
-        currentSettings.enabled &&
-        currentSettings.hideForYouTab &&
-        followingTab &&
-        target.getAttribute('aria-selected') === 'true'
-      ) {
-        followingTab.click();
-      }
-    }
-  }
-
-  function hasFixedAncestor(el) {
-    let cur = el;
-    while (cur && cur !== document.body && cur !== document.documentElement) {
-      if (getComputedStyle(cur).position === 'fixed') return true;
-      cur = cur.parentElement;
-    }
-    return false;
-  }
-
-  function findCompactButtonWrapper(btn) {
-    // Walk up to the outermost circular bubble shell (<= 92px square),
-    // even when it has sibling badge/overlay children so no empty white circle remains.
-    let target = btn;
-    let parent = btn.parentElement;
-    while (parent && parent !== document.body && parent !== document.documentElement) {
-      const r = parent.getBoundingClientRect();
-      if (r.width > 0 && r.width <= 92 && r.height > 0 && r.height <= 92) {
-        target = parent;
-        parent = parent.parentElement;
-      } else {
-        break;
-      }
-    }
-    return target;
-  }
-
-  function tagFloatingWidgets() {
-    // Geometry + fixed-position detection: independent of Tailwind class names
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    if (vw < 400 || vh < 300) return;
-
-    const candidates = document.querySelectorAll('button, a, [role="button"]');
-    for (const el of candidates) {
-      if (el.closest('main, [data-jx-navcol="1"], [role="dialog"], [role="menu"], [data-jx-float]')) continue;
-      if (!el.querySelector('svg')) continue;
-
-      const r = el.getBoundingClientRect();
-      if (r.width < 28 || r.width > 100 || r.height < 28 || r.height > 100) continue;
-      if (r.right < vw - 140 || r.bottom < vh - 240) continue;
-      if (!hasFixedAncestor(el)) continue;
-
-      const icon = el.querySelector('svg[data-icon]')?.getAttribute('data-icon') || '';
-      const aria = (el.getAttribute('aria-label') || '').trim();
-      const isGrok =
-        /grok/i.test(icon) ||
-        /grok/i.test(aria) ||
-        Boolean(el.querySelector('svg[data-icon^="icon-logo-grok"]'));
-      const isChat =
-        /chat|message|dm|envelope/i.test(icon) ||
-        /chat|message|私信|聊天/i.test(aria);
-
-      // Unknown fixed buttons can belong to accessibility or other extensions.
-      const kind = isGrok ? 'grok' : isChat ? 'chat' : null;
-      if (kind) {
-        const host = el.closest('[data-slot="xds-dock-window"]') || findCompactButtonWrapper(el);
-        host.dataset.jxFloat = kind;
-      }
-    }
+  function selectFollowing(main) {
+    if (!isHomePath() || !currentSettings.enabled || !currentSettings.hideForYouTab) return;
+    const selected = main.querySelector('[data-pinned-timeline="for-you"][aria-selected="true"]');
+    selected?.closest('[role="tablist"]')?.querySelector('[data-pinned-timeline="following"]')?.click();
   }
 
   /* ------------------------------------------------------------------------
@@ -556,8 +326,6 @@
     '[role="feed"]',
     '[role="list"]',
     '[role="listitem"]',
-    '[data-testid="cellInnerDiv"]',
-    '[data-testid="notification"]',
     ':scope > div',
     ':scope > div > div',
     ':scope > div > div > div',
@@ -639,13 +407,12 @@
       if (shell) {
         const navChanged = tagLeftNavigation(shell.navCol);
         if (shell.main) {
-          markNode('jxComposer', findInlineComposer(shell.main));
-          tagForYouTab(shell.main);
+          selectFollowing(shell.main);
           stretchCappedFeedContainers(shell.main);
         }
         const missingLeftOffset = !document.documentElement?.style.getPropertyValue('--jx-left-x');
         if (forceNavOffset || routeChanged || shell.changed || navChanged || missingLeftOffset) {
-          updateLeftNavOffset(shell.navCol, shell.main);
+          updateLeftNavOffset(shell.navCol);
         }
       }
       return shell;
@@ -666,7 +433,6 @@
       if (shell?.main) {
         tagTimeline(shell.main);
       }
-      tagFloatingWidgets();
     } catch {
       // Never let an unexpected DOM state break future scans
     }
