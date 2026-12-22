@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Just X</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-name">Just X</span>
+        <span class="ad-stat" id="adStat" hidden></span>
+      </div>
+      <label class="switch" aria-label="启用 Just X">
+        <input type="checkbox" id="enabled" disabled>
+        <span class="switch-track"></span>
+      </label>
+    </header>
+
+    <div class="status-banner" id="statusBanner" hidden>
+      <span class="status-text" id="statusText"></span>
+      <button type="button" class="status-action" id="statusAction"></button>
+    </div>
+
+    <main class="controls" id="controls" hidden>
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">时间线</h2>
+          <output class="width-value" id="widthValue" for="timelineWidth"></output>
+        </div>
+        <div class="slider-wrap">
+          <input type="range" id="timelineWidth" min="520" max="1040" step="10" value="680" aria-label="推文宽度">
+        </div>
+        <div class="toggle-list">
+          <label class="row">
+            <span class="row-label">过滤广告贴文</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideAds">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="row-label">隐藏顶部发帖框</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideComposer">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="row-label">隐藏「为你推荐」</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideForYouTab">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="row-label">隐藏「显示新帖子」提示</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideNewPostsPill">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="row-label">隐藏推文 Grok 图标</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideTweetGrok">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="row-label">隐藏时间线边框</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideTimelineBorders">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">页面干扰项</h2>
+        </div>
+        <div class="toggle-list">
+          <label class="row">
+            <span class="row-label">隐藏右侧栏</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideRightSidebar">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="row-label">隐藏右下角 Grok</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideFloatingGrok">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+          <label class="row">
+            <span class="row-label">隐藏右下角聊天</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="hideFloatingChat">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">左侧导航</h2>
+        </div>
+        <div class="segmented segmented-sm" role="group" aria-label="左侧导航显示模式">
+          <button type="button" class="seg-btn" data-left="full">完整</button>
+          <button type="button" class="seg-btn" data-left="compact">仅图标</button>
+          <button type="button" class="seg-btn" data-left="hidden">隐藏</button>
+        </div>
+        <div class="toggle-list" id="leftOptions">
+          <label class="row">
+            <span class="row-label">垂直居中</span>
+            <span class="switch switch-sm">
+              <input type="checkbox" data-key="centerLeftNav">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+        <div class="nav-grid" id="navGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="defaults.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
